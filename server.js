@@ -18,6 +18,7 @@ const MAX_CONCURRENT = Math.max(1, Math.min(5, Number(process.env.MAX_CONCURRENT
 const MAX_SIZE_MB = Math.max(20, Math.min(500, Number(process.env.MAX_SIZE_MB || 200)));
 const CACHE_TTL_MS = Math.max(2, Number(process.env.CACHE_TTL_MINUTES || 10)) * 60 * 1000;
 const ACCESS_TOKEN = String(process.env.ACCESS_TOKEN || "").trim();
+const PROXY_URL = String(process.env.PROXY_URL || process.env.HTTPS_PROXY || "").trim();
 const CACHE_DIR = "/tmp/dl_cache";
 const COOKIES_FILE = "/tmp/ytdlp_cookies.txt";
 
@@ -147,6 +148,8 @@ function startDownloadJob(urlStr) {
     "--no-playlist",
     "--no-warnings",
     "--newline",
+    "--js-runtimes",
+    "node",
     "--max-filesize",
     `${MAX_SIZE_MB}M`,
     "-f",
@@ -156,6 +159,12 @@ function startDownloadJob(urlStr) {
     "-o",
     outTpl,
   ];
+  if (platform === "YT") {
+    args.push("--extractor-args", "youtube:player_client=android_vr,ios,android,web");
+  }
+  if (PROXY_URL) {
+    args.push("--proxy", PROXY_URL);
+  }
   if (HAS_COOKIES && fs.existsSync(COOKIES_FILE)) {
     args.push("--cookies", COOKIES_FILE);
   }
@@ -218,8 +227,8 @@ function startDownloadJob(urlStr) {
         job.status = "error";
         job.error = /File is larger than max-filesize/i.test(rawErr)
           ? `视频体积超过 ${MAX_SIZE_MB}MB 上限`
-          : /Sign in|login|cookies|private/i.test(rawErr)
-          ? "该平台视频触发了登录验证（可在后台配置 YTDLP_COOKIES_B64 解决）"
+          : /Sign in|login|cookies|not a bot|This content isn.?t available|Video unavailable/i.test(rawErr)
+          ? "该平台视频触发了云服务器 IP 拦截或需要登录（TikTok/FB 通常不受影响；YouTube 可在 Render 后台配置 YTDLP_COOKIES_B64 或 PROXY_URL 解锁）"
           : rawErr || `下载失败（退出码 ${code}）`;
         job.finishedAt = Date.now();
         cleanJobFiles(job);
