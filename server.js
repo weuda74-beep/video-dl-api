@@ -160,7 +160,11 @@ function startDownloadJob(urlStr) {
     outTpl,
   ];
   if (platform === "YT") {
-    args.push("--extractor-args", "youtube:player_client=android_vr,ios,android,web");
+    if (HAS_COOKIES) {
+      args.push("--extractor-args", "youtube:player_client=web,tv");
+    } else {
+      args.push("--extractor-args", "youtube:player_client=android_vr,ios,android,web");
+    }
   }
   if (PROXY_URL) {
     args.push("--proxy", PROXY_URL);
@@ -228,7 +232,7 @@ function startDownloadJob(urlStr) {
         job.error = /File is larger than max-filesize/i.test(rawErr)
           ? `视频体积超过 ${MAX_SIZE_MB}MB 上限`
           : /Sign in|login|cookies|not a bot|This content isn.?t available|Video unavailable/i.test(rawErr)
-          ? "该平台视频触发了云服务器 IP 拦截或需要登录（TikTok/FB 通常不受影响；YouTube 可在 Render 后台配置 YTDLP_COOKIES_B64 或 PROXY_URL 解锁）"
+          ? "该平台视频触发了云服务器 IP 拦截或需要登录（" + rawErr.slice(0, 140) + "）"
           : rawErr || `下载失败（退出码 ${code}）`;
         job.finishedAt = Date.now();
         cleanJobFiles(job);
